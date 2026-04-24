@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">mini-moises</string>
+    <string name="title_activity_main">mini-moises</string>
+    <string name="package_name">com.minimoises.app</string>
+    <string name="custom_url_scheme">com.minimoises.app</string>
+</resources>

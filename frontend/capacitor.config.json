@@ -1,0 +1,16 @@
+{
+  "appId": "com.minimoises.app",
+  "appName": "mini-moises",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "allowNavigation": [
+      "192.168.29.200"
+    ]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

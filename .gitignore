@@ -1,0 +1,23 @@
+# macOS and editor files
+.DS_Store
+.vscode/
+.idea/
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Backend generated assets
+backend/static/uploads/
+backend/static/stems/
+backend/*.db
+
+# Frontend artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/android/build/
+
+# Local screenshots or large ad-hoc files
+Screenshot *.png

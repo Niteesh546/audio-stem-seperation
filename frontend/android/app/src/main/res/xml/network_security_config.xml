@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allow cleartext (HTTP) traffic to your specific IP -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">192.168.29.200</domain>
+    </domain-config>
+    
+    <!-- Also allow it globally for debug builds -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
