@@ -23,6 +23,11 @@ export const useAudioMixer = () => {
     const pauseTime = useRef(0);
     const animationFrame = useRef(null);
     const loopState = useRef({ active: false, start: 0, end: 0 });
+    const playbackRateRef = useRef(1.0);
+    const startAtRef = useRef(0);
+    const startOffsetRef = useRef(0);
+    const pendingSeekRef = useRef(null);
+    const seekRafRef = useRef(null);
 
     useEffect(() => {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -74,7 +79,7 @@ export const useAudioMixer = () => {
                     setProcessingProgress(Math.round((count / entries.length) * 100));
                     return count;
                 });
-                setDuration(audioBuffer.duration);
+                setDuration(prev => Math.max(prev, audioBuffer.duration));
             }));
         } catch (err) {
             console.error("Audio Load Error:", err);
@@ -85,33 +90,19 @@ export const useAudioMixer = () => {
     };
 
     const play = async () => {
+        if (!audioCtx.current) return;
         if (audioCtx.current.state === 'suspended') {
             await audioCtx.current.resume();
         }
 
-        stopSources();
-
-        const now = audioCtx.current.currentTime;
-        startTime.current = now - pauseTime.current;
-
-        Object.entries(buffers.current).forEach(([name, buffer]) => {
-            const source = audioCtx.current.createBufferSource();
-            source.buffer = buffer;
-            source.connect(gains.current[name]);
-            source.start(0, pauseTime.current);
-            sources.current[name] = source;
-        });
-
-        isPlayingRef.current = true;
-        setIsPlaying(true);
-
-        if (animationFrame.current) cancelAnimationFrame(animationFrame.current);
-        tick();
+        startPlayback(pauseTime.current);
     };
 
     const pause = () => {
+        if (!audioCtx.current) return;
         stopSources();
-        pauseTime.current = audioCtx.current.currentTime - startTime.current;
+        const now = audioCtx.current.currentTime;
+        pauseTime.current = getTrackTime(now);
 
         isPlayingRef.current = false;
         setIsPlaying(false);
@@ -127,15 +118,23 @@ export const useAudioMixer = () => {
     };
 
     const seek = (time) => {
-        const wasPlaying = isPlayingRef.current;
+        pendingSeekRef.current = Math.max(0, Math.min(time, duration || time));
+        if (seekRafRef.current) return;
 
-        pause();
-        pauseTime.current = time;
-        setCurrentTime(time);
+        seekRafRef.current = requestAnimationFrame(() => {
+            const target = pendingSeekRef.current ?? 0;
+            pendingSeekRef.current = null;
+            seekRafRef.current = null;
 
-        if (wasPlaying) {
-            play();
-        }
+            const wasPlaying = isPlayingRef.current;
+            pause();
+            pauseTime.current = target;
+            setCurrentTime(target);
+
+            if (wasPlaying) {
+                startPlayback(target);
+            }
+        });
     };
 
     const setVolume = (name, val) => {
@@ -145,9 +144,18 @@ export const useAudioMixer = () => {
     };
 
     const setSpeed = (speed) => {
-        Object.values(sources.current).forEach(node => {
-            try { node.playbackRate.value = speed; } catch (e) { }
-        });
+        playbackRateRef.current = speed;
+        if (audioCtx.current) {
+            const now = audioCtx.current.currentTime;
+            const currentPos = getTrackTime(now);
+            startAtRef.current = now;
+            startOffsetRef.current = currentPos;
+            pauseTime.current = currentPos;
+
+            Object.values(sources.current).forEach(node => {
+                try { node.playbackRate.setValueAtTime(speed, now); } catch (e) { }
+            });
+        }
     };
 
     const setLoop = (start, end, active) => {
@@ -158,7 +166,7 @@ export const useAudioMixer = () => {
         if (!isPlayingRef.current) return;
 
         const now = audioCtx.current.currentTime;
-        const trackTime = now - startTime.current;
+        const trackTime = getTrackTime(now);
 
         if (loopState.current.active && loopState.current.end > 0) {
             if (trackTime >= loopState.current.end) {
@@ -175,6 +183,37 @@ export const useAudioMixer = () => {
             setCurrentTime(trackTime);
             animationFrame.current = requestAnimationFrame(tick);
         }
+    };
+
+    const getTrackTime = (now) => {
+        const elapsed = now - startAtRef.current;
+        const rate = playbackRateRef.current || 1.0;
+        return Math.max(0, startOffsetRef.current + (elapsed * rate));
+    };
+
+    const startPlayback = (offset) => {
+        stopSources();
+
+        const now = audioCtx.current.currentTime;
+        const startAt = now + 0.05;
+        startAtRef.current = startAt;
+        startOffsetRef.current = offset;
+        startTime.current = startAt - offset;
+
+        Object.entries(buffers.current).forEach(([name, buffer]) => {
+            const source = audioCtx.current.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.setValueAtTime(playbackRateRef.current, startAt);
+            source.connect(gains.current[name]);
+            source.start(startAt, offset);
+            sources.current[name] = source;
+        });
+
+        isPlayingRef.current = true;
+        setIsPlaying(true);
+
+        if (animationFrame.current) cancelAnimationFrame(animationFrame.current);
+        tick();
     };
 
     // --- CRASH-FREE EXPORT MIX ---

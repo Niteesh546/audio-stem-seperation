@@ -10,6 +10,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 // ⚠️ UPDATE NGROK URL
 const API_URL = "https://lavern-shaglike-causally.ngrok-free.dev";
 
+const normalizeApiUrl = (rawUrl) => {
+  if (!rawUrl) return API_URL;
+  let next = rawUrl.trim();
+  if (!next.startsWith("http://") && !next.startsWith("https://")) {
+    const lower = next.toLowerCase();
+    const scheme = lower.includes("ngrok") ? "https://" : "http://";
+    next = `${scheme}${next}`;
+  }
+  return next;
+};
+
 // --- UTILS ---
 const formatTime = (s) => {
   const min = Math.floor(s / 60);
@@ -429,7 +440,7 @@ export default function App() {
   const [loopState, setLoopState] = useState('off');
   const [loopPoints, setLoopPoints] = useState({ start: 0, end: 0 });
   const [activeLoopSection, setActiveLoopSection] = useState(null);
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('minimoises_api_url') || API_URL);
+  const [apiUrl, setApiUrl] = useState(() => normalizeApiUrl(localStorage.getItem('minimoises_api_url') || API_URL));
   const [showUrlModal, setShowUrlModal] = useState(false);
   const [modal, setModal] = useState(null);
   const [isOnline, setIsOnline] = useState(true); // New State for Connectivity UI
@@ -475,7 +486,7 @@ export default function App() {
   // Fix: Add view to dependency array so it reloads when navigating back
   useEffect(() => { refreshLibrary(); }, [view, apiUrl]);
 
-  const handleSaveUrl = (newUrl) => { if (!newUrl.startsWith("http")) newUrl = "https://" + newUrl; localStorage.setItem('minimoises_api_url', newUrl); setApiUrl(newUrl); setModal(null); };
+  const handleSaveUrl = (newUrl) => { const next = normalizeApiUrl(newUrl); localStorage.setItem('minimoises_api_url', next); setApiUrl(next); setModal(null); };
   const loadProject = async (song) => { const isCached = await downloadManager.isSongCached(song.id); let dataToLoad = song; if (isCached) { try { dataToLoad = await downloadManager.loadLocalSong(song.id); } catch (e) { } } if (!dataToLoad.stems) return; setProjectData(dataToLoad); setMutedStems({}); setPitchShift(0); setPlaybackSpeed(1.0); setIsMetronomeOn(false); setActiveTab('mixer'); setView('studio'); await mixer.loadStems(dataToLoad.stems); };
   const handleDownloadSong = async (e, song) => { e.stopPropagation(); if (downloadingId) return; setDownloadingId(song.id); try { await downloadManager.downloadSong(song, (p) => { }); await refreshLibrary(); } catch (err) { } finally { setDownloadingId(null); } };
   const handleDeleteSong = (e, id) => { e.stopPropagation(); setModal({ type: 'delete', data: id }); };
@@ -514,7 +525,7 @@ export default function App() {
             <button onClick={() => setModal({ type: 'url' })} className="p-2 bg-studio-800 rounded-full text-gray-400 hover:text-white"><Link2 size={20} /></button>
           </div>
         </header>
-        {modal?.type === 'url' && <CustomModal title="Server Connection" message="Paste your Ngrok URL:" inputValue={apiUrl} isInput={true} onConfirm={handleSaveUrl} onCancel={() => setModal(null)} />}
+        {modal?.type === 'url' && <CustomModal title="Server Connection" message="Paste your server URL (ngrok or local):" inputValue={apiUrl} isInput={true} onConfirm={handleSaveUrl} onCancel={() => setModal(null)} />}
         {modal?.type === 'delete' && <CustomModal title="Delete Song?" message="This action cannot be undone." isDanger={true} onConfirm={confirmDelete} onCancel={() => setModal(null)} />}
         <div className="bg-studio-800 rounded-3xl p-8 mb-8 relative overflow-hidden shadow-2xl border border-white/5">
           {/* Ambient Glow */}<div className="absolute -top-10 -right-10 w-40 h-40 bg-studio-accent/20 blur-[60px] rounded-full pointer-events-none" />
@@ -534,7 +545,7 @@ export default function App() {
       {modal?.type === 'editLyric' && <CustomModal title="Edit Lyric" inputValue={modal.data.text} isInput={true} onConfirm={confirmEditLyric} onCancel={() => setModal(null)} />}
       {modal?.type === 'editChord' && <CustomModal title="Edit Chord" inputValue={modal.data.text} isInput={true} onConfirm={confirmEditChord} onCancel={() => setModal(null)} />}
       {modal?.type === 'export' && <ExportModal stems={modal.data} onDownloadIndividual={handleDownloadIndividual} onMerge={handleMergeDownload} onClose={() => setModal(null)} />}
-      {modal?.type === 'url' && <CustomModal title="Server Connection" message="Paste your Ngrok URL:" inputValue={apiUrl} isInput={true} onConfirm={handleSaveUrl} onCancel={() => setModal(null)} />}
+      {modal?.type === 'url' && <CustomModal title="Server Connection" message="Paste your server URL (ngrok or local):" inputValue={apiUrl} isInput={true} onConfirm={handleSaveUrl} onCancel={() => setModal(null)} />}
       {modal?.type === 'delete' && <CustomModal title="Delete Song?" message="This action cannot be undone." isDanger={true} onConfirm={confirmDelete} onCancel={() => setModal(null)} />}
 
       {/* Header */}
